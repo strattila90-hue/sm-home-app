@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#2f1d1a" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="smhd-shell" content="3.4.0">
+<meta name="smhd-shell" content="3.5.0">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="SM Planner">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -804,6 +804,16 @@ body{font-family:var(--f-body);font-size:16px;line-height:1.47;letter-spacing:-.
 .wz-paybtn b{font-size:16px;white-space:nowrap}
 @media (prefers-color-scheme: dark){.wnum,.wz-flow li.done .wz-dot{color:#fff3ee;text-shadow:0 1px 2px rgba(0,0,0,.6)}}
 @media (max-width:360px){.wz-pay{grid-template-columns:1fr}.wz-paybtn{min-height:0;flex-direction:row;justify-content:space-between;align-items:center}.wlt{min-width:64px;font-size:15px}.wz-lbl{font-size:12px}.wz-next{padding:0 14px}}
+
+
+/* 3.5: egy koppintásos állapotváltás, mentés-emlékeztető */
+.order-box{display:flex;flex-direction:column;gap:6px}
+.oquick{display:flex;gap:8px;padding-left:12px;flex-wrap:wrap}
+.qchip{min-height:38px;padding:6px 14px;border-radius:999px;border:2px solid var(--edge);background:var(--surface);color:var(--ink);font-weight:750;font-size:14px;cursor:pointer;box-shadow:0 2px 0 var(--edge)}
+.qchip.pay{background:var(--sage-soft);border-color:var(--sage);color:var(--ink);box-shadow:0 2px 0 var(--sage)}
+.qchip:active{transform:translateY(2px);box-shadow:none}
+.bk-banner{align-items:center}
+.bk-banner .btns{flex:none}
 
 /* Nyomtatás: csak a kimutatás */
 @media print{

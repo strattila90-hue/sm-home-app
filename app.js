@@ -261,7 +261,7 @@ const MORE = [
   ["Vállalkozás", [["biz", "Cég adatai", "Adószám, hivatalos dokumentumok"], ["set", "Beállítások", "Termékárak, mentés, telepítés"]]],
   ["Magamnak", [["motiv", "Motiváció", "Miért csinálom, céljaim"], ["draw", "Rajztábla", "Vázlatok, kikapcsolódás"]]]
 ];
-const APP_VER = "3.4.0";
+const APP_VER = "3.5.0";
 const SHELL_OK = (document.querySelector('meta[name="smhd-shell"]') || {}).content === APP_VER;
 
 /* ---------- Állapotjelző ---------- */
@@ -392,7 +392,7 @@ function vHome() {
   <div class="eq num">${huf(m.rev)} bevétel − ${huf(m.cost)} költség</div>
   ${t > 0 ? `<div class="progress"><div class="bar"><b style="width:${pct}%"></b></div><small class="num"><span>Havi bevételi cél: ${Math.round(m.rev / t * 100)}%</span><span>${huf(m.rev)} / ${huf(t)}</span></small></div>` : `<div class="progress"><small><span>Havi bevételi célt a Beállításokban adhatsz meg.</span></small></div>`}
   </section>
-  ${quickActions()}
+  ${backupBanner()}${quickActions()}
   <div class="kpis">
    ${kpi("Bevétel", huf(m.rev), m.n + " rendelés")}
    ${kpi("Anyagköltség", huf(m.mat), s.deductMaterial ? "levonva" : "nincs levonva")}
@@ -451,10 +451,12 @@ function chart(ms) {
 const photoImg = (ph, cls, extra) => !ph ? "" : ph.dataUrl ? `<img class="${cls}" src="${ph.dataUrl}" alt="" ${extra || ""}>` : `<img class="${cls}" data-thumb="${esc(ph.path)}" alt="" ${extra || ""}>`;
 function orderCard(o) {
   const p = num(o.price) - num(o.cost), st = orderState(o);
-  return `<div class="order-wrap"><button type="button" class="order st-${st}" data-action="editOrder" data-id="${esc(o.id)}">
+  const next = o.status === "Megrendelve" ? "Elkészült" : o.status === "Elkészült" ? "Teljesítve" : "";
+  const quick = (next || !o.paid) ? `<div class="oquick">${next ? `<button type="button" class="qchip" data-action="qStatus" data-id="${esc(o.id)}">✓ ${next === "Elkészült" ? "Elkészült" : "Átadva"}</button>` : ""}${!o.paid ? `<button type="button" class="qchip pay" data-action="qPaid" data-id="${esc(o.id)}">Ft Kifizetve</button>` : ""}</div>` : "";
+  return `<div class="order-box"><div class="order-wrap"><button type="button" class="order st-${st}" data-action="editOrder" data-id="${esc(o.id)}">
    <span class="oname">${photoImg(o.photo, "othumb")}<span class="name">${esc(o.product || o.type || "Rendelés")}</span></span><span class="price num">${huf(o.price)}</span>
    <span class="meta"><span class="pill st-${st}">${esc(STATE[st].label)}</span>${o.type ? `<span class="chip-type">${esc(o.type)}</span>` : ""}<span>${esc(o.status)}</span><span class="num">· ${Array.isArray(o.items) && o.items.length > 1 ? o.items.length + " tétel, " : ""}${fmtQty(num(o.qty) || 1)} db · ${hrs(o.hours)}</span>${o.deadline ? `<span class="num">· határidő ${esc(dayLabel(o.deadline))}</span>` : ""}${depositOf(o) && !o.paid ? `<span class="pill dep num">előleg ${huf(depositOf(o))} · hátralék ${huf(dueOf(o))}</span>` : ""}${o.customer ? `<span>· ${esc(o.customer)}</span>` : ""}${o.sample ? "<span>· minta</span>" : ""}</span>
-   <span class="profit num ${p < 0 ? "neg" : ""}">${p >= 0 ? "+" : ""}${huf(p)}</span></button><button type="button" class="ox" data-action="delOrder" data-id="${esc(o.id)}" aria-label="${esc(o.product || "Rendelés")} törlése">${I.x}</button></div>`;
+   <span class="profit num ${p < 0 ? "neg" : ""}">${p >= 0 ? "+" : ""}${huf(p)}</span></button><button type="button" class="ox" data-action="delOrder" data-id="${esc(o.id)}" aria-label="${esc(o.product || "Rendelés")} törlése">${I.x}</button></div>${quick}</div>`;
 }
 const depositOf = (o) => (o.depositPaid ? Math.max(0, num(o.deposit)) : 0);
 const dueOf = (o) => Math.max(0, num(o.price) - depositOf(o));
@@ -2038,6 +2040,21 @@ const A = {
   wzCh: (b) => { sheet.data.channel = sheet.data.channel === b.dataset.v ? "" : b.dataset.v; drawSheet(); },
   wzPay: (b) => { const d = sheet.data, v = b.dataset.v; d.paid = v === "paid"; d.depositPaid = v === "dep"; if (d.paid && !d.payDate) d.payDate = TODAY; if (!d.paid) d.payDate = ""; if (d.depositPaid && !d.depositDate) d.depositDate = TODAY; drawSheet(); if (v === "dep") { const el = document.getElementById("f-deposit"); if (el) el.focus(); } },
   wzPm: (b) => { const d = sheet.data; if (d.depositPaid) d.depositMethod = b.dataset.v; else d.payMethod = b.dataset.v; drawSheet(); },
+  qStatus: (b) => {
+    const id = b.dataset.id, o = data().orders[id]; if (!o) return;
+    const prev = clone(store.recs[id].data), x = clone(prev);
+    x.status = x.status === "Megrendelve" ? "Elkészült" : "Teljesítve";
+    setRec(id, "order", x); haptic("save");
+    toast(x.status === "Teljesítve" ? "Átadva – teljesítve" : "Elkészült", "Visszavonás", () => setRec(id, "order", prev));
+  },
+  qPaid: (b) => {
+    const id = b.dataset.id, o = data().orders[id]; if (!o) return;
+    const prev = clone(store.recs[id].data), x = clone(prev);
+    x.paid = true; if (!x.payDate) x.payDate = TODAY;
+    setRec(id, "order", x); haptic("save");
+    toast("Kifizetve" + (x.status !== "Teljesítve" ? " · átadáskor „Átadva”" : ""), "Visszavonás", () => setRec(id, "order", prev));
+  },
+  bkLater: () => { bkSet({ snooze: Date.now() + 7 * 864e5 }); render(true); toast("Egy hét múlva újra szólok"); },
   lineAdd: () => { if (!sheet || !sheet.data.items) return; const l = emptyLine(); sheet.data.items.push(l); drawSheet(); const el = document.querySelector(`#ol-${l.id} input`); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); } },
   lineDel: (b) => { if (!sheet || !sheet.data.items) return; sheet.data.items.splice(+b.dataset.i, 1); if (!sheet.data.items.length) sheet.data.items.push(emptyLine()); drawSheet(); },
   lineStep: (b) => { if (!sheet || !sheet.data.items) return; const l = sheet.data.items[+b.dataset.i]; if (!l) return; l.qty = Math.max(1, (num(l.qty) || 1) + +b.dataset.k); drawSheet(); },
@@ -2102,7 +2119,7 @@ const A = {
   repYear: (b) => { ui.rep.year += +b.dataset.k; render(true); },
   print: () => window.print(),
   repCsv: () => downloadFile(`sm-home-dekor-bevetel-${periodOf(ui.rep).file}.csv`, csvReport(), "text/csv;charset=utf-8"),
-  exportJson: () => downloadFile(`sm-home-dekor-mentes-${TODAY}.json`, exportJson(), "application/json"),
+  exportJson: () => { bkSet({ last: Date.now(), snooze: 0 }); render(true); downloadFile(`sm-home-dekor-mentes-${TODAY}.json`, exportJson(), "application/json") },
   exportCsv: () => downloadFile(`sm-home-dekor-${ui.month}.csv`, csvMonth(), "text/csv;charset=utf-8"),
   importJson: () => document.getElementById("importFile").click(),
   sample: () => { importData(sampleData(), true); ui.tab = "home"; saveUi(); render(true); toast("Mintaadatok betöltve"); },
@@ -2285,6 +2302,25 @@ new MutationObserver(() => { fsPage.update(); fsModal.update(); }).observe(docum
 /* ---------- Indítás ---------- */
 render();
 if (CLOUD) initCloud();
+/* ---------- Adatok védelme: tartós tárhely kérése, helyi módban havi mentés-emlékeztető ---------- */
+const BK_KEY = "smhd-backup";
+function bkInfo() { try { return JSON.parse(localStorage.getItem(BK_KEY) || "{}"); } catch (e) { return {}; } }
+function bkSet(o) { try { localStorage.setItem(BK_KEY, JSON.stringify(Object.assign(bkInfo(), o))); } catch (e) {} }
+function backupDue() {
+  if (CLOUD || !hasAny()) return false;
+  const b = bkInfo(), now = Date.now();
+  if (!b.first) { bkSet({ first: now }); return false; }
+  if (b.snooze && now < b.snooze) return false;
+  const last = b.last || b.first;
+  return now - last > 30 * 864e5;
+}
+function backupBanner() {
+  if (!backupDue()) return "";
+  const b = bkInfo(), days = b.last ? Math.floor((Date.now() - b.last) / 864e5) : 0;
+  return `<div class="banner warn bk-banner"><span><b>Ideje biztonsági mentést készíteni.</b><br><span class="note">Az adataid csak ezen a telefonon vannak${days ? ` – utoljára ${days} napja mentettél` : ""}. Egy fájl, amit bárhová elrakhatsz.</span></span><span class="btns"><button type="button" class="btn small primary" data-action="exportJson">Mentés letöltése</button><button type="button" class="btn small" data-action="bkLater">Később</button></span></div>`;
+}
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((ok) => { if (!ok) navigator.storage.persist().catch(() => {}); }).catch(() => {}); } catch (e) {}
+
 /* ---------- Automatikus, kötelező frissítés ----------
    Megnyitáskor, visszatéréskor és 5 percenként megnézi a szerveren lévő verziót.
    Ha újabb van, újratölt – de félig kitöltött űrlapnál megvárja a mentést, így adat nem vész el. */
