@@ -4,7 +4,7 @@
 //   háttérben frissítve. Így net nélkül is elindul az app.
 // - A termékfotók bélyegképeit és a felismerő modellt az app maga tárolja (smhd-thumbs, transformers-cache),
 //   ezeket frissítéskor sem töröljük.
-const CACHE = 'smhd-shell-v2.9.1';
+const CACHE = 'smhd-shell-v3.3.0';
 const CDN = 'smhd-cdn-v1';
 const KEEP = [CACHE, CDN, 'smhd-thumbs'];
 const SHELL = ['/', '/index.html', '/app.js', '/config.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon.png'];
@@ -27,7 +27,7 @@ self.addEventListener('activate', e => {
   self.clients.claim();
 });
 self.addEventListener('fetch', e => {
-  const req = e.request; if (req.method !== 'GET') return;
+  const req = e.request; if (req.method !== 'GET' || req.cache === 'no-store') return; // a verzióellenőrzés mindig a szerverhez megy
   const url = new URL(req.url);
   if (CDN_HOSTS.includes(url.hostname)) {
     e.respondWith(caches.open(CDN).then(async c => {
@@ -39,7 +39,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== location.origin) return; // Supabase hívásai nem érintettek
   e.respondWith(
-    fetch(req)
+    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then(r => { if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return r; })
       .catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('/index.html') : undefined)))
   );
