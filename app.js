@@ -260,7 +260,7 @@ const MORE = [
   ["Vállalkozás", [["biz", "Cég adatai", "Adószám, hivatalos dokumentumok"], ["set", "Beállítások", "Termékárak, mentés, telepítés"]]],
   ["Magamnak", [["motiv", "Motiváció", "Miért csinálom, céljaim"], ["draw", "Rajztábla", "Vázlatok, kikapcsolódás"]]]
 ];
-const SHELL_OK = (document.querySelector('meta[name="smhd-shell"]') || {}).content === "2.9.1";
+const SHELL_OK = (document.querySelector('meta[name="smhd-shell"]') || {}).content === "3.0.0";
 
 /* ---------- Állapotjelző ---------- */
 function paintStatus() {
@@ -513,7 +513,7 @@ function vExp() {
 
 /* Új rendelés fül */
 function vNew() {
-  return `<h2 class="page-title">Új rendelés</h2><p class="note" style="margin:0 0 12px">Válaszd ki a terméket, írd be az árat, és mentsd. A többi adat ráér.</p><div class="card" id="newForm"></div>`;
+  return `<h2 class="page-title">Új rendelés</h2><p class="note" style="margin:0 0 12px">Egy rendelésbe több tételt is felvehetsz – mindegyiknek saját ára van. A végösszeget az app számolja.</p><div class="card" id="newForm"></div>`;
 }
 
 /* Több menü */
@@ -1578,7 +1578,7 @@ function vSet() {
    <div class="btns"><button type="button" class="btn" data-action="sample">Mintaadatok betöltése</button><button type="button" class="btn" data-action="clearSample">Mintaadatok törlése</button>
    ${uiConfirm === "wipe" ? '<button type="button" class="btn danger solid" data-action="wipe">Igen, minden rendelés és kiadás törlése</button><button type="button" class="btn" data-action="cancelConfirm">Mégse</button>' : '<button type="button" class="btn danger" data-action="askWipe">Minden adat törlése</button>'}</div>
   </div></div>
-  <p class="note" style="text-align:center">SM home dekor Planner · 2.9.1</p>
+  <p class="note" style="text-align:center">SM home dekor Planner · 3.0.0</p>
   </div>`;
 }
 
@@ -1639,18 +1639,20 @@ function drawSheet() {
     const names = [...new Set([...Object.values(data().orders).flatMap((o) => (Array.isArray(o.items) ? o.items.map((l) => l.product) : [o.product])), ...prodList().map((p) => p.name)].filter(Boolean))].slice(0, 150);
     const inline = !!sheet.inline;
     const tot = orderTotals(d), typeOpts2 = (v) => `<option value="">Típus…</option>` + s.types.map((t) => `<option ${t.name === v ? "selected" : ""}>${esc(t.name)}</option>`).join("") + (v && !s.types.some((t) => t.name === v) ? `<option selected>${esc(v)}</option>` : "");
-    body = `<div class="field"><label>Tételek <span class="note">(${tot.n} tétel · ${fmtQty(tot.qty)} db)</span></label>
+    body = `<div class="field"><div class="olist-head"><b>Tételek</b><span class="ocount num">${tot.n} tétel · ${fmtQty(tot.qty)} db</span></div>
      <div class="olines">${d.items.map((l, i) => { const pr = l.prodId && data().products[l.prodId]; return `<div class="oline" id="ol-${l.id}">
-      <div class="oline-top"><span class="oline-no num">${i + 1}.</span>${pr ? `<span class="oline-ph">${prodImg(pr.photo)}</span>` : ""}<input class="in-ctl" data-li="${i}" data-lf="product" list="dl-prod" value="${esc(l.product)}" placeholder="Termék neve, pl. Bohém falikárpit" aria-label="${i + 1}. tétel neve" enterkeyhint="done"><button type="button" class="x" data-action="lineDel" data-i="${i}" aria-label="${i + 1}. tétel törlése">${I.x}</button></div>
+      <div class="oline-head"><span class="oline-badge num">${i + 1}. tétel</span>${pr ? `<span class="note">Árukészletből · raktáron ${pr.qty === "" || pr.qty == null ? "–" : fmtQty(pr.qty)} db</span>` : ""}<button type="button" class="x" data-action="lineDel" data-i="${i}" aria-label="${i + 1}. tétel törlése">${I.x}</button></div>
+      <div class="oline-top">${pr ? `<span class="oline-ph">${prodImg(pr.photo)}</span>` : ""}<input class="in-ctl" data-li="${i}" data-lf="product" list="dl-prod" value="${esc(l.product)}" placeholder="Termék / szolgáltatás neve" aria-label="${i + 1}. tétel neve" enterkeyhint="done"></div>
       <div class="oline-row"><select class="in-ctl" data-li="${i}" data-lf="type" aria-label="Típus">${typeOpts2(l.type)}</select>${stepper(l.qty, `data-action="lineStep" data-i="${i}"`)}</div>
-      <div class="oline-row three"><label class="mini">Egységár (Ft)<input class="in-ctl num" data-li="${i}" data-lf="unit" inputmode="numeric" enterkeyhint="done" value="${esc(l.unit)}" placeholder="0"></label><label class="mini">Anyag / db<input class="in-ctl num" data-li="${i}" data-lf="ucost" inputmode="numeric" enterkeyhint="done" value="${esc(l.ucost)}" placeholder="Ft"></label><label class="mini">Óra / db<input class="in-ctl num" data-li="${i}" data-lf="uhours" inputmode="decimal" enterkeyhint="done" value="${esc(l.uhours)}" placeholder="ó"></label></div>
-      <div class="oline-sum">${pr ? `<span class="note">Árukészletből · raktáron ${pr.qty === "" || pr.qty == null ? "–" : fmtQty(pr.qty)} db</span>` : "<span></span>"}<span>Összesen: <b class="num" id="lt-${l.id}">${huf(lineTotal(l))}</b></span></div></div>`; }).join("")}</div>
+      <div class="oline-price"><label class="mini">Ár / db (Ft)<input class="in-ctl num big" data-li="${i}" data-lf="unit" inputmode="numeric" enterkeyhint="done" value="${esc(l.unit)}" placeholder="0"></label><div class="oline-tot"><small>Tétel ára</small><b class="num" id="lt-${l.id}">${huf(lineTotal(l))}</b></div></div>
+      <div class="oline-row two"><label class="mini">Anyagköltség / db (Ft)<input class="in-ctl num" data-li="${i}" data-lf="ucost" inputmode="numeric" enterkeyhint="done" value="${esc(l.ucost)}" placeholder="nem kötelező"></label><label class="mini">Munkaóra / db<input class="in-ctl num" data-li="${i}" data-lf="uhours" inputmode="decimal" enterkeyhint="done" value="${esc(l.uhours)}" placeholder="nem kötelező"></label></div></div>`; }).join("")}</div>
+     <button type="button" class="addline-big" data-action="lineAdd"><span>${I.plus}</span>Újabb tétel hozzáadása</button>
      <div class="addpanel">
-      <div class="addpanel-head"><span class="addpanel-ic">${I.plus}</span><div><b>Tétel hozzáadása</b><span>Koppints a termékre – az alapárat a Beállításokból tölti</span></div></div>
+      <div class="addpanel-head"><div><b>Gyors hozzáadás</b><span>Koppints egy típusra – az alapárat a Beállításokból tölti</span></div></div>
       <div class="addchips">${s.types.map((t) => `<button type="button" class="addchip" data-action="pickType" data-v="${esc(t.name)}"><i>${I.plus}</i>${esc(t.name)}</button>`).join("")}</div>
-      <div class="addbtns"><button type="button" class="addbtn" data-action="lineAdd"><span>${I.order}</span>Üres tétel</button><button type="button" class="addbtn stock" data-action="linePick"><span>${I.prod}</span>Árukészletből</button></div>
+      <div class="addbtns one"><button type="button" class="addbtn stock" data-action="linePick"><span>${I.prod}</span>Árukészletből választok</button></div>
      </div>
-     <div class="ototal"><span>Rendelés összesen</span><b class="num" id="o-total">${huf(tot.price)}</b></div><datalist id="dl-prod">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist></div>
+     <div class="ototal"><span>Rendelés végösszege</span><b class="num" id="o-total">${huf(tot.price)}</b></div><datalist id="dl-prod">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist></div>
      <div class="field"><label for="f-deadline">Határidő</label><input class="in-ctl" type="date" id="f-deadline" data-f="deadline" value="${esc(d.deadline || "")}"></div>
      <div class="field"><label for="f-customer">Vevő (nem kötelező)</label><input class="in-ctl" id="f-customer" data-f="customer" value="${esc(d.customer)}"></div>
      <div class="fieldset dep-box"><label class="switch"><input type="checkbox" id="f-depositPaid" data-f="depositPaid" ${d.depositPaid ? "checked" : ""}><span><b>Előleget fizetett</b></span></label>
