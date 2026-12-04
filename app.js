@@ -260,7 +260,8 @@ const MORE = [
   ["Vállalkozás", [["biz", "Cég adatai", "Adószám, hivatalos dokumentumok"], ["set", "Beállítások", "Termékárak, mentés, telepítés"]]],
   ["Magamnak", [["motiv", "Motiváció", "Miért csinálom, céljaim"], ["draw", "Rajztábla", "Vázlatok, kikapcsolódás"]]]
 ];
-const SHELL_OK = (document.querySelector('meta[name="smhd-shell"]') || {}).content === "3.1.0";
+const APP_VER = "3.3.0";
+const SHELL_OK = (document.querySelector('meta[name="smhd-shell"]') || {}).content === APP_VER;
 
 /* ---------- Állapotjelző ---------- */
 function paintStatus() {
@@ -300,7 +301,7 @@ function render(force) {
   if (ui.tab !== "new") stashDraft();
   const y = window.scrollY;
   if (CLOUD && !sync.firstDone && !hasAny() && online() && sb) { main.innerHTML = '<div class="card empty"><h3>Adatok letöltése…</h3><p>Szinkronizálom a felhőből a rendeléseket és kiadásokat.</p></div>'; return; }
-  const shellWarn = SHELL_OK ? "" : '<div class="banner warn" style="margin-top:12px">Az <b>index.html</b> régi verziója van fent a GitHubon. Töltsd fel újra az új index.html fájlt, különben egyes gombok rosszul jelenhetnek meg.</div>';
+  const shellWarn = "";
   const back = MORE_TABS.includes(ui.tab) && ui.tab !== "more" ? `<div class="backbar noprint"><button type="button" class="back" data-action="tab" data-t="more">${I.prev}<span>Menü</span></button></div>` : "";
   main.innerHTML = shellWarn + back + ({ home: vHome, log: vLog, new: vNew, exp: vExp, more: vMore, prod: vProd, stock: vStock, nav: vNav, biz: vBiz, motiv: vMotiv, draw: vDraw, set: vSet }[ui.tab])();
   window.scrollTo(0, y);
@@ -1578,7 +1579,7 @@ function vSet() {
    <div class="btns"><button type="button" class="btn" data-action="sample">Mintaadatok betöltése</button><button type="button" class="btn" data-action="clearSample">Mintaadatok törlése</button>
    ${uiConfirm === "wipe" ? '<button type="button" class="btn danger solid" data-action="wipe">Igen, minden rendelés és kiadás törlése</button><button type="button" class="btn" data-action="cancelConfirm">Mégse</button>' : '<button type="button" class="btn danger" data-action="askWipe">Minden adat törlése</button>'}</div>
   </div></div>
-  <p class="note" style="text-align:center">SM home dekor Planner · 3.1.0</p>
+  <p class="note" style="text-align:center">SM home dekor Planner · ${APP_VER}</p>
   </div>`;
 }
 
@@ -2213,7 +2214,46 @@ new MutationObserver(() => { fsPage.update(); fsModal.update(); }).observe(docum
 /* ---------- Indítás ---------- */
 render();
 if (CLOUD) initCloud();
-if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
+/* ---------- Automatikus, kötelező frissítés ----------
+   Megnyitáskor, visszatéréskor és 5 percenként megnézi a szerveren lévő verziót.
+   Ha újabb van, újratölt – de félig kitöltött űrlapnál megvárja a mentést, így adat nem vész el. */
+const UPD = { want: false, busy: false, t: null };
+function editing() {
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== "checkbox") return true;
+  if (modal) return true;
+  if (sheet && !sheet.inline) return true;
+  if (sheet && sheet.inline && sheet.data && (sheet.data.items || []).some((l) => String(l.product || "").trim() || num(l.unit))) return true;
+  return false;
 }
+function applyUpdate() {
+  if (!UPD.want) return;
+  if (editing()) { clearTimeout(UPD.t); UPD.t = setTimeout(applyUpdate, 4000); return; }
+  try { persist(); sessionStorage.setItem("app-updated", "1"); } catch (e) {}
+  location.reload();
+}
+async function checkUpdate() {
+  if (UPD.busy || UPD.want || !navigator.onLine) return;
+  UPD.busy = true;
+  try {
+    if (window._swReg) await window._swReg.update().catch(() => {});
+    const r = await fetch("index.html?v=" + Date.now(), { cache: "no-store" });
+    if (r.ok) {
+      const m = (await r.text()).match(/name="smhd-shell" content="([^"]+)"/);
+      if (m && m[1] !== APP_VER) { UPD.want = true; toast("Új verzió érhető el – frissítés…"); setTimeout(applyUpdate, 1200); }
+    }
+  } catch (e) {}
+  UPD.busy = false;
+}
+if (!SHELL_OK) { UPD.want = true; setTimeout(applyUpdate, 300); }
+try { if (sessionStorage.getItem("app-updated")) { sessionStorage.removeItem("app-updated"); setTimeout(() => toast("Az app frissült: " + APP_VER), 600); } } catch (e) {}
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadCtrl) { UPD.want = true; applyUpdate(); } });
+  window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then((r) => { window._swReg = r; }).catch(() => {}); });
+}
+window.addEventListener("load", () => setTimeout(checkUpdate, 2500));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
+window.addEventListener("online", checkUpdate);
+setInterval(checkUpdate, 5 * 60 * 1000);
 })();
