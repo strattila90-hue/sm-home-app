@@ -80,7 +80,8 @@ function resetStore() { store.recs = {}; store.dirty = {}; store.lastSync = null
 
 let ui = { tab: "home", month: ymOf(TODAY), day: TODAY, year: +TODAY.slice(0, 4), rep: { year: +TODAY.slice(0, 4), kind: "q", n: Math.floor((+TODAY.slice(5, 7) - 1) / 3) + 1 }, auth: "login", recovery: false };
 try { const u = JSON.parse(localStorage.getItem(LS_UI) || "null"); if (u && ["home", "log", "new", "exp", "more", "prod", "stock", "nav", "biz", "motiv", "draw", "set"].includes(u.tab)) ui.tab = u.tab; if (u) { if (u.prodSort) ui.prodSort = u.prodSort; if (u.prodCat) ui.prodCat = u.prodCat; if (u.prodView) ui.prodView = u.prodView; } } catch (e) {}
-function saveUi() { try { localStorage.setItem(LS_UI, JSON.stringify({ tab: ui.tab, prodSort: ui.prodSort, prodCat: ui.prodCat, prodView: ui.prodView })); } catch (e) {} }
+function saveUi() { try { localStorage.setItem(LS_UI, JSON.stringify({ tab: ui.tab, prodSort: ui.prodSort, prodCat: ui.prodCat, prodView: ui.prodView, classicForm: !!ui.classicForm })); } catch (e) {} }
+try { const u0 = JSON.parse(localStorage.getItem(LS_UI) || "null"); if (u0 && u0.classicForm) ui.classicForm = true; } catch (e) {}
 
 function setRec(id, kind, data, opts) {
   const prev = store.recs[id];
@@ -260,7 +261,7 @@ const MORE = [
   ["Vállalkozás", [["biz", "Cég adatai", "Adószám, hivatalos dokumentumok"], ["set", "Beállítások", "Termékárak, mentés, telepítés"]]],
   ["Magamnak", [["motiv", "Motiváció", "Miért csinálom, céljaim"], ["draw", "Rajztábla", "Vázlatok, kikapcsolódás"]]]
 ];
-const APP_VER = "3.3.0";
+const APP_VER = "3.4.0";
 const SHELL_OK = (document.querySelector('meta[name="smhd-shell"]') || {}).content === APP_VER;
 
 /* ---------- Állapotjelző ---------- */
@@ -514,7 +515,7 @@ function vExp() {
 
 /* Új rendelés fül */
 function vNew() {
-  return `<h2 class="page-title">Új rendelés</h2><p class="note" style="margin:0 0 12px">Egy rendelésbe több tételt is felvehetsz – mindegyiknek saját ára van. A végösszeget az app számolja.</p><div class="card" id="newForm"></div>`;
+  return `<h2 class="page-title">Új rendelés</h2>${ui.classicForm ? '<p class="note" style="margin:0 0 12px">Egy rendelésbe több tételt is felvehetsz – mindegyiknek saját ára van. A végösszeget az app számolja.</p>' : ""}<div class="card" id="newForm"></div>`;
 }
 
 /* Több menü */
@@ -1626,6 +1627,65 @@ function openExp(id) {
   const d0 = ymOf(TODAY) === ui.month ? TODAY : ui.month + "-01";
   sheet = { kind: "exp", id: id || null, data: Object.assign({ date: d0, cat: data().settings.expCats[0] || "Egyéb", amount: "", note: "", docNo: "" }, id ? clone(data().expenses[id]) : {}) }; sheetConfirm = false; drawSheet();
 }
+
+/* ---------- Új rendelés lépésenként (folyamatábra): Tételek → Vevő → Fizetés → Kész ---------- */
+const WZ = ["Tételek", "Vevő", "Fizetés", "Kész"];
+const isWizard = () => !!(sheet && sheet.kind === "order" && sheet.inline && !ui.classicForm);
+function wzPayKind(d) { return d.paid ? "paid" : d.depositPaid ? "dep" : "none"; }
+function wzFlow(st) {
+  return `<ol class="wz-flow">${WZ.map((n, i) => `<li class="${i < st ? "done" : i === st ? "on" : ""}"><button type="button" data-action="wzGo" data-s="${i}" ${i === st ? 'aria-current="step"' : ""}><span class="wz-dot">${i < st ? "✓" : i + 1}</span><span class="wz-lbl">${n}</span></button></li>`).join("")}</ol>`;
+}
+function wzBody(d, s, tot, names) {
+  const st = sheet.step || 0;
+  const chip = (act, v, on, label) => `<button type="button" class="wz-chip ${on ? "on" : ""}" data-action="${act}" data-v="${esc(v)}">${label}</button>`;
+  let h = wzFlow(st) + `<div class="wz-step">`;
+  if (st === 0) {
+    h += `<div class="wz-q">Mit rendelt?</div>
+    <div class="wlines">${d.items.map((l, i) => { const pr = l.prodId && data().products[l.prodId]; return `<div class="wline" id="ol-${l.id}">
+      <div class="wline-top"><span class="wnum num">${i + 1}</span>${pr ? `<span class="oline-ph">${prodImg(pr.photo)}</span>` : ""}<input class="in-ctl" data-li="${i}" data-lf="product" list="dl-prod" value="${esc(l.product)}" placeholder="Termék / szolgáltatás" aria-label="${i + 1}. tétel neve" enterkeyhint="next">${d.items.length > 1 || l.product || num(l.unit) ? `<button type="button" class="x" data-action="lineDel" data-i="${i}" aria-label="${i + 1}. tétel törlése">${I.x}</button>` : ""}</div>
+      <div class="wline-row">${stepper(l.qty, `data-action="lineStep" data-i="${i}"`)}<span class="wx">×</span><label class="wprice"><input class="in-ctl num" data-li="${i}" data-lf="unit" inputmode="numeric" enterkeyhint="next" value="${esc(l.unit)}" placeholder="Ár / db" aria-label="${i + 1}. tétel ára darabonként"><small>Ft</small></label><b class="wlt num" id="lt-${l.id}">${huf(lineTotal(l))}</b></div></div>`; }).join("")}</div>
+    <div class="wz-add"><button type="button" class="wz-addbtn" data-action="lineAdd"><span>${I.plus}</span>Újabb tétel</button><button type="button" class="wz-addbtn alt" data-action="linePick"><span>${I.prod}</span>Árukészletből</button></div>
+    ${s.types.length ? `<div class="wz-types">${s.types.map((t) => `<button type="button" class="addchip" data-action="pickType" data-v="${esc(t.name)}"><i>${I.plus}</i>${esc(t.name)}${num(t.price) > 0 ? ` <small class="num">${huf(t.price)}</small>` : ""}</button>`).join("")}</div>` : ""}
+    <datalist id="dl-prod">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
+  } else if (st === 1) {
+    const dls = [[0, "Ma"], [3, "+3 nap"], [7, "+1 hét"], [14, "+2 hét"]];
+    h += `<div class="wz-q">Kinek és mikorra?</div>
+    <div class="field"><label for="f-customer">Vevő neve</label><input class="in-ctl" id="f-customer" data-f="customer" value="${esc(d.customer)}" placeholder="nem kötelező" enterkeyhint="next" autocomplete="off"></div>
+    <div class="field"><label for="f-deadline">Határidő</label><div class="wz-chips">${dls.map(([k, n]) => chip("wzDl", k, d.deadline === shiftDay(TODAY, k), n)).join("")}</div><input class="in-ctl" type="date" id="f-deadline" data-f="deadline" value="${esc(d.deadline || "")}"></div>
+    ${s.channels.length ? `<div class="field"><label>Honnan jött?</label><div class="wz-chips">${s.channels.map((c) => chip("wzCh", c, d.channel === c, esc(c))).join("")}</div></div>` : ""}`;
+  } else if (st === 2) {
+    const k = wzPayKind(d);
+    h += `<div class="wz-q">Fizetett már?</div>
+    <div class="wz-pay">${[["none", "Még nem", "Később fizet"], ["dep", "Előleget", "Egy részét kifizette"], ["paid", "Kifizette", "A teljes összeget"]].map(([v, t, n]) => `<button type="button" class="wz-paybtn ${k === v ? "on" : ""}" data-action="wzPay" data-v="${v}"><b>${t}</b><span>${n}</span></button>`).join("")}</div>
+    ${k === "dep" ? `<div class="field"><label for="f-deposit">Előleg összege (Ft)</label><input class="in-ctl num big" id="f-deposit" data-f="deposit" inputmode="numeric" value="${esc(d.deposit || "")}" placeholder="pl. 5000" enterkeyhint="next"></div>` : ""}
+    ${k !== "none" ? `<div class="field"><label>Hogyan fizetett?</label><div class="wz-chips">${PAY.map((m) => chip("wzPm", m, (k === "dep" ? d.depositMethod : d.payMethod) === m, esc(m))).join("")}</div></div>` : `<p class="note" style="margin:0">Később a rendelésnél egy pipával jelölheted, ha kifizette.</p>`}`;
+  } else {
+    const k = wzPayKind(d), its = d.items.filter((l) => String(l.product || "").trim() || num(l.unit));
+    h += `<div class="wz-q">Minden stimmel?</div>
+    <div class="wz-sum">${its.map((l) => `<div class="wz-srow"><span>${esc(l.product || l.type || "Tétel")}${num(l.qty) > 1 ? ` <small class="num">× ${fmtQty(num(l.qty))}</small>` : ""}</span><b class="num">${huf(lineTotal(l))}</b></div>`).join("") || '<div class="wz-srow"><span class="note">Nincs tétel</span></div>'}
+     <div class="wz-srow meta"><span>Vevő</span><b>${esc(d.customer || "–")}</b></div>
+     <div class="wz-srow meta"><span>Határidő</span><b>${d.deadline ? esc(fullDate(d.deadline)) : "–"}</b></div>
+     <div class="wz-srow meta"><span>Fizetés</span><b>${k === "paid" ? "Kifizetve" : k === "dep" ? `Előleg: ${huf(num(d.deposit))}` : "Még nem fizetett"}</b></div></div>
+    <div class="wz-extra"><button type="button" class="wz-addbtn alt" data-action="pickPhoto"><span>${I.file}</span>${d.photo ? "Fotó csere" : "Fotó (nem kötelező)"}</button>${d.photo ? `<button type="button" class="photo-btn" data-action="viewPhoto" aria-label="Fotó nagyítása">${photoImg(d.photo, "othumb")}</button>` : ""}</div>
+    <div class="field"><label for="f-note">Megjegyzés</label><input class="in-ctl" id="f-note" data-f="note" value="${esc(d.note)}" placeholder="szín, méret, kérés… (nem kötelező)" enterkeyhint="done"></div>`;
+  }
+  h += `</div>`;
+  return h;
+}
+function wzNav(tot) {
+  const st = sheet.step || 0, last = st === WZ.length - 1;
+  return `<div class="wz-nav"><div class="wz-tot"><small>Végösszeg</small><b class="num" id="o-total">${huf(tot.price)}</b></div>
+   ${st > 0 ? `<button type="button" class="btn wz-back" data-action="wzPrev">Vissza</button>` : `<button type="button" class="btn wz-back" data-action="resetDraft">Ürítés</button>`}
+   <button class="btn primary wz-next" type="submit" ${sheet.uploading ? "disabled" : ""}>${last ? "Mentés ✓" : "Tovább →"}</button></div>
+   <p class="wz-alt"><button type="button" class="btn link" data-action="wzClassic">Minden mező egy oldalon</button></p>`;
+}
+function wzValidItems() { return (sheet.data.items || []).some((l) => String(l.product || "").trim() || l.type || num(l.unit)); }
+function wzGoTo(n) {
+  const st = sheet.step || 0;
+  if (n > 0 && st === 0 && !wzValidItems()) { const e = document.getElementById("formErr"); if (e) { e.textContent = "Írd be legalább egy tétel nevét vagy árát."; e.hidden = false; } return; }
+  sheet.step = Math.max(0, Math.min(WZ.length - 1, n)); drawSheet(); haptic("tap");
+  const f = document.getElementById("newForm"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" });
+}
 function drawSheet() {
   const over = document.getElementById("sheet");
   if (!sheet || sheet.inline) { over.innerHTML = ""; document.body.style.overflow = ""; }
@@ -1676,6 +1736,7 @@ function drawSheet() {
       <div class="field"><label for="f-payMethod">Fizetés módja</label><select class="in-ctl" id="f-payMethod" data-f="payMethod">${opts(PAY, d.payMethod, "–")}</select></div></div>
       <p class="note" style="margin:0">A „Teljesítve” és kifizetett rendelések kerülnek a NAV kimutatásba, a kifizetés napja szerint.</p>
      </fieldset></div></details>`;
+    if (isWizard()) body = wzBody(d, s, tot, names);
   } else if (sheet.kind === "stock") {
     body = `<div class="field"><label for="f-name">Megnevezés</label><input class="in-ctl" id="f-name" data-f="name" value="${esc(d.name)}" placeholder="pl. Pamutzsinór 5 mm, natúr"></div>
      <div class="grid2"><div class="field"><label for="f-kind">Típus</label><select class="in-ctl" id="f-kind" data-f="kind"><option value="mat" ${d.kind !== "prod" ? "selected" : ""}>Alapanyag</option><option value="prod" ${d.kind === "prod" ? "selected" : ""}>Kész termék</option></select></div>
@@ -1699,10 +1760,10 @@ function drawSheet() {
      <div class="field"><label for="f-note">Leírás</label><input class="in-ctl" id="f-note" data-f="note" value="${esc(d.note)}" placeholder="pl. 5 mm-es pamutzsinór, 3 tekercs"></div>`;
   }
   const delBtn = sheet.id ? (sheetConfirm ? '<button type="button" class="btn danger solid" data-action="sheetDel">Igen, törlöm</button>' : '<button type="button" class="btn danger" data-action="askDel">Törlés</button>') : "";
-  const form = `<form class="sheet ${sheet.inline ? "inline" : ""}" id="sheetForm" ${sheet.inline ? "" : 'role="dialog" aria-modal="true"'} aria-labelledby="sh-t" novalidate>
+  const form = `<form class="sheet ${sheet.inline ? "inline" : ""} ${isWizard() ? "wz" : ""}" id="sheetForm" ${sheet.inline ? "" : 'role="dialog" aria-modal="true"'} aria-labelledby="sh-t" novalidate>
    ${sheet.inline ? "" : `<div class="sheet-head"><h3 id="sh-t">${sheet.kind === "order" ? (sheet.id ? "Rendelés szerkesztése" : "Új rendelés") : sheet.kind === "stock" ? (sheet.id ? "Készlettétel" : "Új készlettétel") : (sheet.id ? "Kiadás szerkesztése" : "Új kiadás")}</h3><button type="button" class="iconbtn" data-action="closeSheet" aria-label="Bezárás">${I.x}</button></div>`}
    ${body}<p class="note" id="formErr" hidden style="color:var(--danger);margin:0"></p>
-   <div class="btns" style="justify-content:space-between"><span>${sheet.inline ? '<button type="button" class="btn" data-action="resetDraft">Ürítés</button>' : delBtn}</span><button class="btn primary ${sheet.inline ? "big" : ""}" type="submit" ${sheet.uploading ? "disabled" : ""}>${sheet.inline ? "Rendelés mentése" : "Mentés"}</button></div></form>`;
+   ${isWizard() ? wzNav(orderTotals(d)) : `<div class="btns" style="justify-content:space-between"><span>${sheet.inline ? '<button type="button" class="btn" data-action="resetDraft">Ürítés</button>' : delBtn}</span><button class="btn primary ${sheet.inline ? "big" : ""}" type="submit" ${sheet.uploading ? "disabled" : ""}>${sheet.inline ? "Rendelés mentése" : "Mentés"}</button></div>${sheet.kind === "order" && sheet.inline ? '<p class="wz-alt"><button type="button" class="btn link" data-action="wzClassic">Lépésenkénti felvétel</button></p>' : ""}`}</form>`;
   const oldSh = sheet.inline ? null : box.querySelector(".sheet"), keepTop = oldSh && oldSh.dataset.sid === String(sheet.newId || sheet.id || sheet.kind) ? oldSh.scrollTop : 0;
   box.innerHTML = sheet.inline ? form : `<div class="overlay" data-action="closeSheetBg">${form}</div>`;
   if (!sheet.inline) { const sh2 = box.querySelector(".sheet"); if (sh2) { sh2.dataset.sid = String(sheet.newId || sheet.id || sheet.kind); sh2.scrollTop = keepTop; } }
@@ -1710,7 +1771,9 @@ function drawSheet() {
   updPreview(); loadThumbs();
 }
 function updPreview() {
-  const el = document.getElementById("preview"); if (!el || !sheet) return; const d = sheet.data;
+  if (!sheet) return; const d = sheet.data;
+  if (sheet.kind === "order" && d.items) { const ot = document.getElementById("o-total"); if (ot) ot.textContent = huf(orderTotals(d).price); }
+  const el = document.getElementById("preview"); if (!el) return;
   const t = sheet.kind === "order" && d.items ? orderTotals(d) : { price: num(d.price), cost: num(d.cost), hours: num(d.hours), qty: num(d.qty) };
   const p = t.price - t.cost, h = t.hours;
   el.innerHTML = `<span>Bevétel: <b>${huf(t.price)}</b></span><span>Anyag: <b>${huf(t.cost)}</b></span><span>Haszon: <b>${huf(p)}</b></span><span>Órabér: <b>${h > 0 ? huf(p / h) : "–"}</b></span>${d.depositPaid && num(d.deposit) > 0 ? `<span>Hátralék: <b>${huf(Math.max(0, t.price - num(d.deposit)))}</b></span>` : ""}`;
@@ -1725,15 +1788,16 @@ function applyTypeLine(l) {
   if (!l.product) l.product = t.name;
 }
 function submitSheet() {
+  if (isWizard() && (sheet.step || 0) < WZ.length - 1) { wzGoTo((sheet.step || 0) + 1); return; }
   const d = sheet.data, err = document.getElementById("formErr");
   const fail = (m) => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: "nearest" }); };
   if (sheet.kind !== "stock" && !/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) return fail("Adj meg egy dátumot.");
   if (sheet.kind === "order") {
     const lines = (d.items || []).filter((l) => String(l.product || "").trim() || l.type || num(l.unit)).map((l) => ({ id: l.id || uid("l"), product: String(l.product || "").trim() || l.type || "Termék", type: l.type || "", qty: num(l.qty) || 1, unit: num(l.unit), ucost: num(l.ucost), uhours: num(l.uhours), prodId: l.prodId || "" }));
-    if (!lines.length) return fail("Adj hozzá legalább egy tételt (termék neve vagy típusa).");
+    if (!lines.length) { if (isWizard()) { sheet.step = 0; drawSheet(); } return fail("Adj hozzá legalább egy tételt (termék neve vagy típusa)."); }
     const T = orderTotals({ items: lines });
     if (d.paid && !d.payDate) d.payDate = TODAY;
-    if (d.depositPaid && !(num(d.deposit) > 0)) return fail("Add meg az előleg összegét, vagy vedd ki a pipát.");
+    if (d.depositPaid && !(num(d.deposit) > 0)) { if (isWizard()) { sheet.step = 2; drawSheet(); } return fail(isWizard() ? "Add meg az előleg összegét." : "Add meg az előleg összegét, vagy vedd ki a pipát."); }
     if (d.depositPaid && T.price > 0 && num(d.deposit) > T.price) return fail("Az előleg nem lehet több a rendelés végösszegénél.");
     const dep = !!d.depositPaid && num(d.deposit) > 0;
     const o = { date: d.date, deadline: d.deadline || "", paid: !!d.paid, depositPaid: dep, deposit: dep ? num(d.deposit) : 0, depositDate: dep ? (d.depositDate || TODAY) : "", depositMethod: dep ? (d.depositMethod || "") : "", depositInvoice: dep ? String(d.depositInvoice || "").trim() : "", photo: d.photo || null, items: lines, product: linesSummary(lines), type: (lines.slice().sort((a, b) => lineTotal(b) - lineTotal(a))[0] || {}).type || "", qty: T.qty, cost: T.cost, price: T.price, hours: T.hours, customer: String(d.customer || "").trim(), channel: d.channel || "", status: d.status || STATUSES[0], note: String(d.note || "").trim(), invoiceNo: String(d.invoiceNo || "").trim(), payMethod: d.payMethod || "", payDate: d.payDate || "", created: d.created || Date.now() };
@@ -1967,6 +2031,13 @@ const A = {
     l.type = b.dataset.v; applyTypeLine(l); drawSheet();
     const el = document.getElementById("ol-" + l.id); if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   },
+  wzGo: (b) => wzGoTo(+b.dataset.s),
+  wzPrev: () => wzGoTo((sheet.step || 0) - 1),
+  wzClassic: () => { ui.classicForm = !ui.classicForm; saveUi(); if (sheet) sheet.step = 0; render(true); },
+  wzDl: (b) => { sheet.data.deadline = shiftDay(TODAY, +b.dataset.v); drawSheet(); },
+  wzCh: (b) => { sheet.data.channel = sheet.data.channel === b.dataset.v ? "" : b.dataset.v; drawSheet(); },
+  wzPay: (b) => { const d = sheet.data, v = b.dataset.v; d.paid = v === "paid"; d.depositPaid = v === "dep"; if (d.paid && !d.payDate) d.payDate = TODAY; if (!d.paid) d.payDate = ""; if (d.depositPaid && !d.depositDate) d.depositDate = TODAY; drawSheet(); if (v === "dep") { const el = document.getElementById("f-deposit"); if (el) el.focus(); } },
+  wzPm: (b) => { const d = sheet.data; if (d.depositPaid) d.depositMethod = b.dataset.v; else d.payMethod = b.dataset.v; drawSheet(); },
   lineAdd: () => { if (!sheet || !sheet.data.items) return; const l = emptyLine(); sheet.data.items.push(l); drawSheet(); const el = document.querySelector(`#ol-${l.id} input`); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); } },
   lineDel: (b) => { if (!sheet || !sheet.data.items) return; sheet.data.items.splice(+b.dataset.i, 1); if (!sheet.data.items.length) sheet.data.items.push(emptyLine()); drawSheet(); },
   lineStep: (b) => { if (!sheet || !sheet.data.items) return; const l = sheet.data.items[+b.dataset.i]; if (!l) return; l.qty = Math.max(1, (num(l.qty) || 1) + +b.dataset.k); drawSheet(); },

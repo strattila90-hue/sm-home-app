@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#2f1d1a" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="smhd-shell" content="3.3.0">
+<meta name="smhd-shell" content="3.4.0">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="SM Planner">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -733,6 +733,77 @@ body{font-family:var(--f-body);font-size:16px;line-height:1.47;letter-spacing:-.
 .field label,.mini{font-weight:600;letter-spacing:0}
 .in-ctl{letter-spacing:-.01em}
 .note{letter-spacing:-.005em}
+
+
+/* 3.4: lépésenkénti rendelésfelvétel (folyamatábra) */
+.wz{gap:14px}
+.wz-flow{list-style:none;padding:0;margin:0 0 2px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative}
+.wz-flow li{position:relative;display:flex;justify-content:center}
+.wz-flow li+li::before{content:"";position:absolute;top:21px;right:calc(50% + 22px);left:calc(-50% + 22px);height:4px;border-radius:4px;background:var(--line)}
+.wz-flow li.done::before,.wz-flow li.on::before{background:var(--rose)}
+.wz-flow button{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;color:var(--muted);font-weight:650;font-size:13px;min-width:0}
+.wz-dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:850;font-size:18px;border:2.5px solid var(--edge);background:var(--surface);color:var(--ink);box-shadow:0 3px 0 var(--edge)}
+.wz-flow li.done .wz-dot{background:var(--metal);color:#2a110d}
+.wz-flow li.on .wz-dot{background:var(--rose);color:var(--rose-ink);border-color:#5b2a24;box-shadow:0 3px 0 #5b2a24,0 0 0 5px color-mix(in srgb,var(--rose) 22%,transparent);transform:scale(1.06)}
+.wz-flow li.on .wz-lbl{color:var(--ink);font-weight:800}
+.wz-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.wz-step{display:flex;flex-direction:column;gap:12px;min-height:240px}
+@media (prefers-reduced-motion:no-preference){.wz-step{animation:wzin .22s ease-out}@keyframes wzin{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}}
+.wz-q{font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+.wlines{display:flex;flex-direction:column;gap:10px}
+.wline{border:2px solid var(--edge);border-radius:14px;background:var(--surface);box-shadow:var(--plate-sm);padding:10px;display:flex;flex-direction:column;gap:8px}
+.wline-top{display:flex;gap:8px;align-items:center}
+.wline-top .in-ctl{flex:1;min-width:0;font-weight:700;font-size:16.5px;padding:9px 11px}
+.wnum{width:30px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;font-weight:850;font-size:14px;background:var(--metal);border:1.5px solid var(--edge);color:#2a110d}
+.wline-row{display:flex;align-items:center;gap:8px}
+.wline-row .step button{width:36px;height:40px}
+.wline-row .step b{min-width:24px}
+.wx{font-weight:800;color:var(--muted)}
+.wprice{position:relative;flex:1;min-width:0}
+.wprice .in-ctl{width:100%;font-weight:800;font-size:17px;padding:9px 30px 9px 11px}
+.wprice small{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--muted);font-size:13px;pointer-events:none}
+.wlt{flex:none;font-size:16px;font-weight:850;min-width:78px;text-align:right}
+.wz-add{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wz-addbtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;border:2px solid #5b2a24;background:var(--rose);color:var(--rose-ink);font-weight:750;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #5b2a24;padding:0 10px}
+.wz-addbtn svg{width:20px;height:20px}
+.wz-addbtn span{display:grid;place-items:center}
+.wz-addbtn.alt{background:var(--surface);color:var(--ink);border-color:var(--edge);box-shadow:0 3px 0 var(--edge)}
+.wz-addbtn:active{transform:translateY(2px);box-shadow:none}
+.wz-types{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px;-webkit-overflow-scrolling:touch}
+.wz-types::-webkit-scrollbar{display:none}
+.wz-types .addchip{flex:none;white-space:nowrap}
+.wz-types .addchip small{font-weight:700;color:var(--muted);margin-left:2px}
+.wz-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.wz-chip{min-height:42px;padding:8px 16px;border-radius:999px;border:2px solid var(--edge);background:var(--surface);color:var(--ink);font-weight:700;font-size:14.5px;cursor:pointer}
+.wz-chip.on{background:var(--rose);color:var(--rose-ink);border-color:#5b2a24;box-shadow:0 2px 0 #5b2a24}
+.wz-pay{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wz-paybtn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 12px;min-height:96px;border-radius:16px;border:2px solid var(--edge);background:var(--surface);color:var(--ink);cursor:pointer;box-shadow:var(--plate-sm)}
+.wz-paybtn b{font-size:17px;font-weight:850;letter-spacing:-.02em}
+.wz-paybtn span{font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.3}
+.wz-paybtn.on{background:var(--rose);color:var(--rose-ink);border-color:#5b2a24;box-shadow:0 3px 0 #5b2a24}
+.wz-paybtn.on span{color:var(--rose-ink);opacity:.9}
+.wz-sum{border:2px solid var(--edge);border-radius:14px;background:var(--surface);overflow:hidden}
+.wz-srow{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px dashed var(--line);font-size:15px}
+.wz-srow:last-child{border-bottom:0}
+.wz-srow span{min-width:0;overflow-wrap:anywhere}
+.wz-srow small{color:var(--muted);font-weight:700}
+.wz-srow b{font-weight:800;text-align:right}
+.wz-srow.meta{background:var(--surface-2);font-size:14px}
+.wz-srow.meta span{color:var(--muted);font-weight:600}
+.wz-extra{display:flex;gap:10px;align-items:center}
+.wz-extra .wz-addbtn{flex:1}
+.wz-nav{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:5;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;margin:6px -6px 0;padding:10px 10px;border-radius:18px;background:var(--surface);border:2px solid var(--edge);box-shadow:var(--plate)}
+@media (min-width:900px){.wz-nav{bottom:16px}}
+.wz-tot{display:flex;flex-direction:column;min-width:0}
+.wz-tot small{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.wz-tot b{font-size:21px;font-weight:850;letter-spacing:-.03em;white-space:nowrap}
+.wz-back{min-height:48px;padding:0 14px}
+.wz-next{min-height:48px;padding:0 20px;font-size:16px}
+.wz-alt{margin:0;text-align:center}
+.wz-alt .btn.link{font-size:13.5px;color:var(--muted)}
+.wz-paybtn b{font-size:16px;white-space:nowrap}
+@media (prefers-color-scheme: dark){.wnum,.wz-flow li.done .wz-dot{color:#fff3ee;text-shadow:0 1px 2px rgba(0,0,0,.6)}}
+@media (max-width:360px){.wz-pay{grid-template-columns:1fr}.wz-paybtn{min-height:0;flex-direction:row;justify-content:space-between;align-items:center}.wlt{min-width:64px;font-size:15px}.wz-lbl{font-size:12px}.wz-next{padding:0 14px}}
 
 /* Nyomtatás: csak a kimutatás */
 @media print{
