@@ -6,6 +6,8 @@
 /* ---------- Alapok ---------- */
 const CFG = window.SMHD_CONFIG || {};
 const CLOUD = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
+/* Az app címe (gyökérben és almappában, pl. GitHub Pages /sm-home-app/ alatt is működik) */
+const APP_URL = location.origin + location.pathname.replace(/[^/]*$/, "");
 const LS_KEY = "smhd-store-v2", LS_UI = "smhd-ui-v2";
 const STATUSES = ["Megrendelve", "Elkészült", "Teljesítve"];
 const PAY = ["Készpénz", "Bankkártya", "Átutalás", "Utánvét", "Egyéb"];
@@ -261,7 +263,7 @@ const MORE = [
   ["Vállalkozás", [["biz", "Cég adatai", "Adószám, hivatalos dokumentumok"], ["set", "Beállítások", "Termékárak, mentés, telepítés"]]],
   ["Magamnak", [["motiv", "Motiváció", "Miért csinálom, céljaim"], ["draw", "Rajztábla", "Vázlatok, kikapcsolódás"]]]
 ];
-const APP_VER = "3.5.0";
+const APP_VER = "3.5.1";
 const SHELL_OK = (document.querySelector('meta[name="smhd-shell"]') || {}).content === APP_VER;
 
 /* ---------- Állapotjelző ---------- */
@@ -1517,7 +1519,7 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst
 function drawQr() {
   const box = document.getElementById("qrBox"); if (!box) return;
   if (!window.qrcode) { box.innerHTML = '<p class="note">A QR-kód offline nem jeleníthető meg.</p>'; return; }
-  try { const q = window.qrcode(0, "M"); q.addData(location.origin + "/"); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+  try { const q = window.qrcode(0, "M"); q.addData(APP_URL); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
   catch (e) { box.innerHTML = ""; }
 }
 function vSet() {
@@ -1549,7 +1551,7 @@ function vSet() {
    ${standalone ? '<p class="note" style="margin:0">Az app telepítve fut ezen a készüléken.</p>' : installEvt ? '<button type="button" class="btn primary" data-action="install">Telepítés erre a telefonra</button>' : `<p class="note" style="margin:0">${ios ? "iPhone: Safariban a Megosztás gomb, majd „Főképernyőhöz adás”." : "Android: Chrome menü (⋮), majd „Alkalmazás telepítése” vagy „Hozzáadás a kezdőképernyőhöz”."}</p>`}
    <p class="note" style="margin:0">Másik telefonra: olvasd be ezt a QR-kódot a kamerával.</p>
    <div class="qr" id="qrBox" aria-label="QR-kód az app címével"></div>
-   <div class="copyline"><code>${esc(location.origin + "/")}</code><button type="button" class="btn small" data-action="copyLink">Másolás</button></div>
+   <div class="copyline"><code>${esc(APP_URL)}</code><button type="button" class="btn small" data-action="copyLink">Másolás</button></div>
   </div></div>
 
   <div class="card"><div class="section-title">Visszajelzés</div><div class="stack" style="gap:12px">
@@ -2134,7 +2136,7 @@ const A = {
   pwOpen: () => { ui.pwOpen = !ui.pwOpen; render(true); if (ui.pwOpen) { const el = document.getElementById("pw-old"); if (el) el.focus(); } },
   authMode: (b) => { ui.auth = b.dataset.m; auth.msg = ""; render(true); },
   install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; render(true); },
-  copyLink: async () => { try { await navigator.clipboard.writeText(location.origin + "/"); toast("Link másolva"); } catch (e) { toast("Jelöld ki és másold a linket kézzel."); } },
+  copyLink: async () => { try { await navigator.clipboard.writeText(APP_URL); toast("Link másolva"); } catch (e) { toast("Jelöld ki és másold a linket kézzel."); } },
   pickDoc: () => document.getElementById("docFile").click(),
   openDoc: (b) => openDoc(b.dataset.id),
   delDoc: (b) => deleteDoc(b.dataset.id),
@@ -2357,7 +2359,7 @@ try { if (sessionStorage.getItem("app-updated")) { sessionStorage.removeItem("ap
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   const hadCtrl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadCtrl) { UPD.want = true; applyUpdate(); } });
-  window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then((r) => { window._swReg = r; }).catch(() => {}); });
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => { window._swReg = r; }).catch(() => {}); });
 }
 window.addEventListener("load", () => setTimeout(checkUpdate, 2500));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
